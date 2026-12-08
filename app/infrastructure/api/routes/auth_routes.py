@@ -257,6 +257,7 @@ async def import_students_csv(
         "errors": errors,
     }
 
+
 class ChangePasswordPayload(BaseModel):
     current_password: str = Field(min_length=1)
     new_password: str = Field(min_length=8)
@@ -266,10 +267,9 @@ class ChangePasswordPayload(BaseModel):
 def change_password(
     payload: ChangePasswordPayload,
     current_user: UserEntity = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    use_cases: AuthUseCases = Depends(get_auth_use_cases),
 ):
     from app.core.security import verify_password, hash_password
-    from app.infrastructure.repositories.user_repo import SQLAlchemyUserRepository
 
     if not verify_password(payload.current_password, current_user.password_hash):
         raise HTTPException(
@@ -283,6 +283,5 @@ def change_password(
             detail="Le nouveau mot de passe doit être différent de l'ancien.",
         )
 
-    repo = SQLAlchemyUserRepository(db)
-    repo.update_password(current_user.id, hash_password(payload.new_password))
+    use_cases.user_repo.update_password(current_user.id, hash_password(payload.new_password))
     return {"message": "Mot de passe modifié avec succès."}
