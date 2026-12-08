@@ -1,3 +1,4 @@
+from pydantic import BaseModel, Field
 import csv
 import io
 from uuid import UUID
@@ -255,3 +256,33 @@ async def import_students_csv(
         "created": created,
         "errors": errors,
     }
+
+class ChangePasswordPayload(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8)
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordPayload,
+    current_user: UserEntity = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.core.security import verify_password, hash_password
+    from app.infrastructure.repositories.user_repo import SQLAlchemyUserRepository
+
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="L'ancien mot de passe est incorrect.",
+        )
+
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Le nouveau mot de passe doit être différent de l'ancien.",
+        )
+
+    repo = SQLAlchemyUserRepository(db)
+    repo.update_password(current_user.id, hash_password(payload.new_password))
+    return {"message": "Mot de passe modifié avec succès."}

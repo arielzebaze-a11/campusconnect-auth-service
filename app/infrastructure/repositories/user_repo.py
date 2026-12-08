@@ -79,3 +79,12 @@ class SqlAlchemyUserRepository(UserRepository):
         self.db.delete(orm)
         self.db.commit()
         return True
+
+    def update_password(self, user_id: UUID, new_password_hash: str) -> bool:
+        orm = self.db.query(UserORM).filter(UserORM.id == user_id).first()
+        if not orm:
+            return False
+        orm.password_hash = new_password_hash
+        orm.must_change_password = False
+        self.db.commit()
+        return True
