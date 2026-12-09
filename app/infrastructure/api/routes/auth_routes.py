@@ -266,10 +266,17 @@ class ChangePasswordPayload(BaseModel):
 @router.post("/change-password")
 def change_password(
     payload: ChangePasswordPayload,
-    current_user: UserEntity = Depends(get_current_user),
+    user_id: UUID = Depends(get_current_user_id),
     use_cases: AuthUseCases = Depends(get_auth_use_cases),
 ):
     from app.core.security import verify_password, hash_password
+
+    current_user = use_cases.user_repo.get_by_id(user_id)
+    if not current_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Utilisateur introuvable.",
+        )
 
     if not verify_password(payload.current_password, current_user.password_hash):
         raise HTTPException(
